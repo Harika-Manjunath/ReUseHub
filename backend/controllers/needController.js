@@ -65,6 +65,26 @@ exports.createNeed = async (req, res) => {
 };
 
 
+// ORGANIZATION VIEWS ALL OF ITS POSTED REQUIREMENTS
+exports.getOrganizationNeeds = async (req, res) => {
+  try {
+    if (req.user.role !== "organization") {
+      return res.status(403).json({
+        message: "Only organizations can view their requirements."
+      });
+    }
+
+    const needs = await Need.find({
+      organization: req.user.id
+    }).sort({ createdAt: -1 });
+
+    res.status(200).json(needs);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+
 // DONORS VIEW OPEN REQUIREMENTS
 exports.getNeeds = async (req, res) => {
   try {

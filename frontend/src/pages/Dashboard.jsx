@@ -10,6 +10,12 @@ function Dashboard() {
 
   const [needs, setNeeds] = useState([]);
   const [donations, setDonations] = useState([]);
+  const [organizationNeeds, setOrganizationNeeds] = useState([]);
+  const [impactStats, setImpactStats] = useState(null);
+  const [needSearch, setNeedSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [priorityFilter, setPriorityFilter] = useState("");
+  const [availabilityFilter, setAvailabilityFilter] = useState("");
   const [selectedNeed, setSelectedNeed] = useState(null);
 
   const [showNeedForm, setShowNeedForm] = useState(false);
@@ -36,14 +42,19 @@ function Dashboard() {
       setNeedsLoading(true);
       setError("");
 
-      const response = await API.get("/needs", { headers });
-      setNeeds(response.data);
+      if (user?.role === "organization") {
+        const response = await API.get("/needs/organization", { headers });
+        setOrganizationNeeds(response.data);
+      } else {
+        const response = await API.get("/needs", { headers });
+        setNeeds(response.data);
+      }
     } catch (err) {
       setError(err.response?.data?.message || "Unable to load available needs.");
     } finally {
       setNeedsLoading(false);
     }
-  }, [token]);
+  }, [token, user?.role]);
 
   const fetchDonations = useCallback(async () => {
     try {
@@ -56,12 +67,23 @@ function Dashboard() {
 
       const response = await API.get(endpoint, { headers });
       setDonations(response.data);
+      const statsResponse = await API.get("/donations/stats", { headers });
+      setImpactStats(statsResponse.data);
     } catch (err) {
       setError(err.response?.data?.message || "Unable to load donations.");
     } finally {
       setDonationsLoading(false);
     }
   }, [token, user?.role]);
+
+  const fetchImpactStats = useCallback(async () => {
+    try {
+      const response = await API.get("/donations/stats", { headers });
+      setImpactStats(response.data);
+    } catch (err) {
+      setError(err.response?.data?.message || "Unable to load impact statistics.");
+    }
+  }, [token]);
 
   useEffect(() => {
     if (!user || !token) {
@@ -71,15 +93,33 @@ function Dashboard() {
 
     if (user.role === "donor") {
       fetchNeeds();
+    } else if (user.role === "organization") {
+      fetchNeeds();
     }
 
     fetchDonations();
-  }, [user?.role, token, fetchNeeds, fetchDonations]);
+    fetchImpactStats();
+  }, [user?.role, token, fetchNeeds, fetchDonations, fetchImpactStats]);
 
   if (!user) return null;
 
   const remaining = (item) =>
     item.remainingQuantity ?? item.quantity;
+
+  const filteredNeeds = needs.filter((item) => {
+    const matchesSearch = item.itemName
+      .toLowerCase()
+      .includes(needSearch.trim().toLowerCase());
+    const matchesCategory = !categoryFilter || item.category === categoryFilter;
+    const matchesPriority = !priorityFilter || item.priority === priorityFilter;
+    const matchesAvailability =
+      !availabilityFilter ||
+      (availabilityFilter === "Available"
+        ? remaining(item) > 0
+        : remaining(item) <= 0);
+
+    return matchesSearch && matchesCategory && matchesPriority && matchesAvailability;
+  });
 
   // ORGANIZATION POSTS A NEED
   const handleNeedSubmit = async (e) => {
@@ -261,6 +301,16 @@ const markDonationCompleted = async (id) => {
               </div>
             </section>
 
+            {impactStats && (
+              <section className="dashboard-grid impact-grid">
+                <div className="dash-card"><h3>Quantity Donated</h3><p>{impactStats.totalQuantityDonated}</p></div>
+                <div className="dash-card"><h3>Offers Submitted</h3><p>{impactStats.offersSubmitted}</p></div>
+                <div className="dash-card"><h3>Accepted</h3><p>{impactStats.acceptedDonations}</p></div>
+                <div className="dash-card"><h3>Completed</h3><p>{impactStats.completedDonations}</p></div>
+                <div className="dash-card"><h3>Organizations Supported</h3><p>{impactStats.organizationsSupported}</p></div>
+              </section>
+            )}
+
             {/* AVAILABLE NEEDS ALWAYS SHOWN BY DEFAULT */}
             {activeSection === "needs" && (
               <section className="section-panel">
@@ -275,11 +325,53 @@ const markDonationCompleted = async (id) => {
                   </button>
                 </div>
 
+                <div className="need-filters">
+                  <input
+                    type="search"
+                    value={needSearch}
+                    onChange={(e) => setNeedSearch(e.target.value)}
+                    placeholder="Search by item name"
+                  />
+                  <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
+                    <option value="">All Categories</option>
+                    <option>Books</option>
+                    <option>Clothing</option>
+                    <option>Food</option>
+                    <option>Furniture</option>
+                    <option>Electronics</option>
+                    <option>School Supplies</option>
+                    <option>Other</option>
+                  </select>
+                  <select value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)}>
+                    <option value="">All Priorities</option>
+                    <option>Low</option>
+                    <option>Medium</option>
+                    <option>High</option>
+                  </select>
+                  <select value={availabilityFilter} onChange={(e) => setAvailabilityFilter(e.target.value)}>
+                    <option value="">All Availability</option>
+                    <option value="Available">Available</option>
+                    <option value="Fulfilled">Fulfilled</option>
+                  </select>
+                  <button
+                    type="button"
+                    className="refresh-btn"
+                    onClick={() => {
+                      setNeedSearch("");
+                      setCategoryFilter("");
+                      setPriorityFilter("");
+                      setAvailabilityFilter("");
+                    }}
+                  >
+                    Clear Filters
+                  </button>
+                </div>
+
                 {needsLoading && <p className="loading-message">Loading available needs...</p>}
 
                 {error && <p className="error-message">{error}</p>}
 
-                {!needsLoading && needs.length === 0 && !error && (
+                {!needsLoading && filteredNeeds.length === 0 && !error && (
                   <div className="empty-message">
                     <h3>No available needs right now</h3>
                     <p>Organizations haven't posted any open requirements yet.</p>
@@ -287,7 +379,7 @@ const markDonationCompleted = async (id) => {
                 )}
 
                 <div className="needs-grid">
-                  {needs.map((item) => (
+                  {filteredNeeds.map((item) => (
                     <article className="need-card" key={item._id}>
                       <span className={`priority ${(item.priority || "Medium").toLowerCase()}`}>
                         {item.priority || "Medium"} Priority
@@ -512,6 +604,16 @@ const markDonationCompleted = async (id) => {
               </div>
             </section>
 
+            {impactStats && (
+              <section className="dashboard-grid impact-grid">
+                <div className="dash-card"><h3>Requirements Posted</h3><p>{impactStats.requirementsPosted}</p></div>
+                <div className="dash-card"><h3>Quantity Requested</h3><p>{impactStats.totalQuantityRequested}</p></div>
+                <div className="dash-card"><h3>Quantity Received</h3><p>{impactStats.totalQuantityReceived}</p></div>
+                <div className="dash-card"><h3>Fulfilled Requirements</h3><p>{impactStats.fulfilledRequirements}</p></div>
+                <div className="dash-card"><h3>Unique Donors</h3><p>{impactStats.uniqueDonors}</p></div>
+              </section>
+            )}
+
             {showNeedForm && (
               <section className="form-panel">
                 <h2>Post a Resource Requirement</h2>
@@ -571,6 +673,33 @@ const markDonationCompleted = async (id) => {
                     {loading ? "Submitting..." : "Submit Requirement"}
                   </button>
                 </form>
+              </section>
+            )}
+
+            {organizationNeeds.length > 0 && (
+              <section className="section-panel">
+                <div className="section-heading">
+                  <div>
+                    <h2>My Requirements</h2>
+                    <p>Track original, received, and remaining quantities.</p>
+                  </div>
+                  <button className="refresh-btn" onClick={fetchNeeds}>Refresh</button>
+                </div>
+                <div className="needs-grid">
+                  {organizationNeeds.map((item) => (
+                    <article className="need-card" key={item._id}>
+                      <span className={`status-badge status-${(item.status || "Open").toLowerCase()}`}>
+                        {item.status}
+                      </span>
+                      <h3>{item.itemName}</h3>
+                      <p><strong>Original Quantity:</strong> {item.quantity}</p>
+                      <p><strong>Received Quantity:</strong> {item.receivedQuantity || 0}</p>
+                      <p className="remaining-quantity">
+                        <strong>Remaining Quantity:</strong> {item.remainingQuantity ?? item.quantity}
+                      </p>
+                    </article>
+                  ))}
+                </div>
               </section>
             )}
 

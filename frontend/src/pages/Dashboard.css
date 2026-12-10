@@ -373,11 +373,19 @@ html, body, #root {
   .needs-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .need-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 600px) {
   .dashboard-grid,
   .needs-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .need-filters {
     grid-template-columns: 1fr;
   }
 
@@ -535,6 +543,34 @@ html, body, #root {
   margin-top: 15px;
   color: #21844b;
   font-weight: 700;
+}
+
+.need-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.need-filters input,
+.need-filters select {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid #d5ded7;
+  border-radius: 8px;
+  background: white;
+  color: #333;
+}
+
+.impact-grid {
+  margin-bottom: 30px;
+}
+
+.impact-grid .dash-card p {
+  color: #218653;
+  font-size: 26px;
+  font-weight: bold;
+  margin-bottom: 0;
 }
 
 @media (max-width: 450px) {

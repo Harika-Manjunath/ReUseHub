@@ -106,6 +106,19 @@ router.post("/:needId/offer", auth, async (req, res) => {
       return res.status(404).json({ message: "Donor not found." });
     }
 
+    const duplicateOffer = await Donation.findOne({
+      need: req.params.needId,
+      donor: donor._id,
+      quantity,
+      status: "Offered"
+    });
+
+    if (duplicateOffer) {
+      return res.status(409).json({
+        message: "You already submitted this donation offer."
+      });
+    }
+
     // Atomically reserve the offered quantity.
     updatedNeed = await Need.findOneAndUpdate(
       {
@@ -125,11 +138,6 @@ router.post("/:needId/offer", auth, async (req, res) => {
       });
     }
 
-    if (updatedNeed.remainingQuantity === 0) {
-      updatedNeed.status = "Fulfilled";
-      await updatedNeed.save();
-    }
-
     const donation = await Donation.create({
       need: updatedNeed._id,
       donor: donor._id,
@@ -140,6 +148,8 @@ router.post("/:needId/offer", auth, async (req, res) => {
       message: message || "",
       description: message || "",
       location: location || "",
+      requestedBy: updatedNeed.organization,
+      organizationName: updatedNeed.organizationName,
       status: "Offered"
     });
 
@@ -180,16 +190,16 @@ router.patch("/:id/offer-status", auth, async (req, res) => {
       });
     }
 
-    const donation = await Donation.findById(req.params.id);
+    const currentDonation = await Donation.findById(req.params.id);
 
-    if (!donation || !donation.need) {
+    if (!currentDonation || !currentDonation.need) {
       return res.status(404).json({
         message: "Donation offer not found."
       });
     }
 
     const need = await Need.findOne({
-      _id: donation.need,
+      _id: currentDonation.need,
       organization: getUserId(req.user)
     });
 
@@ -199,20 +209,49 @@ router.patch("/:id/offer-status", auth, async (req, res) => {
       });
     }
 
-    if (donation.status !== "Offered") {
+    if (currentDonation.status !== "Offered") {
       return res.status(400).json({
         message: "This offer has already been processed."
       });
     }
 
-    donation.status = status;
-    await donation.save();
+    const donation = await Donation.findOneAndUpdate(
+      { _id: req.params.id, status: "Offered" },
+      { $set: { status } },
+      { new: true }
+    );
+
+    if (!donation) {
+      return res.status(400).json({
+        message: "This offer has already been processed."
+      });
+    }
+
+    if (status === "Accepted") {
+      const updatedNeed = await Need.findByIdAndUpdate(
+        donation.need,
+        { $inc: { receivedQuantity: donation.quantity } },
+        { new: true }
+      );
+
+      if (updatedNeed.receivedQuantity >= updatedNeed.quantity) {
+        updatedNeed.status = "Fulfilled";
+        await updatedNeed.save();
+      }
+    }
 
     // Rejected quantity becomes needed again.
     if (status === "Rejected") {
-      need.remainingQuantity += donation.quantity;
-      need.status = "Open";
-      await need.save();
+      const restoredNeed = await Need.findByIdAndUpdate(
+        need._id,
+        {
+          $inc: { remainingQuantity: donation.quantity },
+          $set: { status: "Open" }
+        },
+        { new: true }
+      );
+      need.remainingQuantity = restoredNeed.remainingQuantity;
+      need.status = restoredNeed.status;
     }
 
     res.json({
@@ -221,6 +260,76 @@ router.patch("/:id/offer-status", auth, async (req, res) => {
       remainingQuantity: need.remainingQuantity
     });
 
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// IMPACT STATISTICS (REAL MONGODB DATA)
+router.get("/stats", auth, async (req, res) => {
+  try {
+    const role = getRole(req.user);
+    const userId = getUserId(req.user);
+
+    if (role === "donor") {
+      const donations = await Donation.find({ donor: userId });
+      const organizations = new Set(
+        donations
+          .filter((donation) => donation.need || donation.requestedBy)
+          .map((donation) => String(donation.requestedBy || donation.need))
+      );
+
+      const totalQuantity = donations
+        .filter((donation) => ["Accepted", "Completed"].includes(donation.status))
+        .reduce((sum, donation) => sum + donation.quantity, 0);
+
+      const acceptedDonations = donations.filter(
+        (donation) => donation.status === "Accepted"
+      ).length;
+      const completedDonations = donations.filter(
+        (donation) => donation.status === "Completed"
+      ).length;
+
+      const needIds = donations
+        .map((donation) => donation.need)
+        .filter(Boolean);
+      const needs = await Need.find({ _id: { $in: needIds } }).select("organization");
+      const supportedOrganizations = new Set(
+        needs.map((need) => String(need.organization)).filter(Boolean)
+      );
+
+      return res.json({
+        totalQuantityDonated: totalQuantity,
+        offersSubmitted: donations.filter((donation) => donation.need).length,
+        acceptedDonations,
+        completedDonations,
+        organizationsSupported: supportedOrganizations.size
+      });
+    }
+
+    if (role === "organization") {
+      const needs = await Need.find({ organization: userId });
+      const needIds = needs.map((need) => need._id);
+      const donations = await Donation.find({ need: { $in: needIds } });
+
+      const receivedQuantity = donations
+        .filter((donation) => ["Accepted", "Completed"].includes(donation.status))
+        .reduce((sum, donation) => sum + donation.quantity, 0);
+
+      return res.json({
+        requirementsPosted: needs.length,
+        totalQuantityRequested: needs.reduce((sum, need) => sum + need.quantity, 0),
+        totalQuantityReceived: receivedQuantity,
+        fulfilledRequirements: needs.filter((need) => need.status === "Fulfilled").length,
+        uniqueDonors: new Set(
+          donations
+            .filter((donation) => donation.donor)
+            .map((donation) => String(donation.donor))
+        ).size
+      });
+    }
+
+    return res.status(403).json({ message: "Invalid role for impact statistics." });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -335,8 +444,15 @@ router.post("/:id/request", auth, async (req, res) => {
 // DONOR: UPDATE GENERAL DONATION STATUS (EXISTING FEATURE)
 router.patch("/:id/status", auth, async (req, res) => {
   try {
+    if (getRole(req.user) !== "donor") {
+      return res.status(403).json({ message: "Only donors can update donation status." });
+    }
+
     const { status } = req.body;
-    const donation = await Donation.findById(req.params.id);
+    const donation = await Donation.findOne({
+      _id: req.params.id,
+      donor: getUserId(req.user)
+    });
 
     if (!donation) {
       return res.status(404).json({ message: "Donation not found" });

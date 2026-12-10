@@ -30,6 +30,12 @@ const needSchema = new mongoose.Schema(
       }
     },
 
+    receivedQuantity: {
+      type: Number,
+      min: 0,
+      default: 0
+    },
+
     description: {
       type: String,
       required: true
