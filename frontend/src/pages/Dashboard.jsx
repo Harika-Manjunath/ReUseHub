@@ -1,6 +1,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Navbar from "../components/Navbar";
+import { DonorCharts, OrganizationCharts } from "../components/DashboardCharts";
 import API from "../services/api";
 import "./Dashboard.css";
 
@@ -17,6 +18,19 @@ function Dashboard() {
   const [priorityFilter, setPriorityFilter] = useState("");
   const [availabilityFilter, setAvailabilityFilter] = useState("");
   const [selectedNeed, setSelectedNeed] = useState(null);
+  const [showProfile, setShowProfile] = useState(false);
+  const [profileForm, setProfileForm] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    address: "",
+    organizationName: ""
+  });
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: ""
+  });
 
   const [showNeedForm, setShowNeedForm] = useState(false);
   const [activeSection, setActiveSection] = useState("needs");
@@ -85,21 +99,38 @@ function Dashboard() {
     }
   }, [token]);
 
+  const fetchProfile = useCallback(async () => {
+    try {
+      const response = await API.get("/auth/profile", { headers });
+      setProfileForm({
+        name: response.data.name || "",
+        email: response.data.email || "",
+        phone: response.data.phone || "",
+        address: response.data.address || "",
+        organizationName: response.data.organizationName || ""
+      });
+    } catch (err) {
+      setError(err.response?.data?.message || "Unable to load profile.");
+    }
+  }, [token]);
+
   useEffect(() => {
     if (!user || !token) {
       window.location.href = "/login";
       return;
     }
 
-    if (user.role === "donor") {
-      fetchNeeds();
-    } else if (user.role === "organization") {
-      fetchNeeds();
-    }
+    const loadDashboard = async () => {
+      if (user.role === "donor" || user.role === "organization") {
+        await fetchNeeds();
+      }
+      await fetchDonations();
+      await fetchImpactStats();
+      await fetchProfile();
+    };
 
-    fetchDonations();
-    fetchImpactStats();
-  }, [user?.role, token, fetchNeeds, fetchDonations, fetchImpactStats]);
+    void loadDashboard();
+  }, [user?.role, token, fetchNeeds, fetchDonations, fetchImpactStats, fetchProfile]);
 
   if (!user) return null;
 
@@ -192,35 +223,101 @@ function Dashboard() {
     }
   };
 
+  // DONOR MARKS AN ACCEPTED DONATION AS COMPLETED
+  const markDonationCompleted = async (id) => {
+    if (!window.confirm("Have you completed this donation?")) return;
+
+    try {
+      setLoading(true);
+
+      const response = await API.patch(
+        `/donations/${id}/status`,
+        { status: "Completed" },
+        { headers }
+      );
+
+      alert(response.data.message || "Donation marked as completed!");
+      await fetchDonations();
+
+    } catch (err) {
+      alert(err.response?.data?.message || "Unable to update donation.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleProfileSubmit = async (e) => {
+    e.preventDefault();
+
+    try {
+      setLoading(true);
+      const response = await API.put("/auth/profile", profileForm, { headers });
+      const updatedUser = response.data.user;
+
+      localStorage.setItem(
+        "user",
+        JSON.stringify({
+          ...user,
+          name: updatedUser.name,
+          email: updatedUser.email,
+          organizationName: updatedUser.organizationName,
+          isVerified: updatedUser.isVerified
+        })
+      );
+
+      setProfileForm({
+        name: updatedUser.name || "",
+        email: updatedUser.email || "",
+        phone: updatedUser.phone || "",
+        address: updatedUser.address || "",
+        organizationName: updatedUser.organizationName || ""
+      });
+
+      alert(response.data.message);
+      window.location.reload();
+    } catch (err) {
+      alert(err.response?.data?.message || "Unable to update profile.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePasswordSubmit = async (e) => {
+    e.preventDefault();
+
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      alert("New password and confirmation do not match.");
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const response = await API.put(
+        "/auth/change-password",
+        {
+          currentPassword: passwordForm.currentPassword,
+          newPassword: passwordForm.newPassword
+        },
+        { headers }
+      );
+      alert(response.data.message);
+      setPasswordForm({
+        currentPassword: "",
+        newPassword: "",
+        confirmPassword: ""
+      });
+    } catch (err) {
+      alert(err.response?.data?.message || "Unable to change password.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // ORGANIZATION ACCEPTS OR REJECTS AN OFFER
   const updateOffer = async (id, status) => {
     if (!window.confirm(`Are you sure you want to ${status.toLowerCase()} this offer?`)) {
       return;
     }
-
-// DONOR MARKS AN ACCEPTED DONATION AS COMPLETED
-const markDonationCompleted = async (id) => {
-  if (!window.confirm("Have you completed this donation?")) return;
-
-  try {
-    setLoading(true);
-
-    const response = await API.patch(
-      `/donations/${id}/status`,
-      { status: "Completed" },
-      { headers }
-    );
-
-    alert(response.data.message || "Donation marked as completed!");
-    await fetchDonations();
-
-  } catch (err) {
-    alert(err.response?.data?.message || "Unable to update donation.");
-  } finally {
-    setLoading(false);
-  }
-};
-
 
     try {
       setLoading(true);
@@ -298,8 +395,105 @@ const markDonationCompleted = async (id) => {
                 <h3>My Profile</h3>
                 <p>{user.name}</p>
                 <span className="profile-role">Donor Account</span>
+                <button type="button" onClick={() => setShowProfile(!showProfile)}>
+                  {showProfile ? "Close Profile" : "Manage Profile"}
+                </button>
               </div>
             </section>
+
+            {showProfile && (
+              <section className="form-panel">
+                <h2>Account Management</h2>
+                <form onSubmit={handleProfileSubmit}>
+                  <label>Name</label>
+                  <input
+                    value={profileForm.name}
+                    onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
+                    required
+                  />
+
+                  <label>Email</label>
+                  <input
+                    type="email"
+                    value={profileForm.email}
+                    onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
+                    required
+                  />
+
+                  {user.role === "organization" && (
+                    <>
+                      <label>Organization Name</label>
+                      <input
+                        value={profileForm.organizationName}
+                        onChange={(e) => setProfileForm({
+                          ...profileForm,
+                          organizationName: e.target.value
+                        })}
+                        required
+                      />
+                    </>
+                  )}
+
+                  <label>Phone Number</label>
+                  <input
+                    value={profileForm.phone}
+                    onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
+                  />
+
+                  <label>Address</label>
+                  <textarea
+                    value={profileForm.address}
+                    onChange={(e) => setProfileForm({ ...profileForm, address: e.target.value })}
+                  />
+
+                  <button type="submit" disabled={loading}>
+                    {loading ? "Saving..." : "Save Profile"}
+                  </button>
+                </form>
+
+                <h2>Change Password</h2>
+                <form onSubmit={handlePasswordSubmit}>
+                  <label>Current Password</label>
+                  <input
+                    type="password"
+                    value={passwordForm.currentPassword}
+                    onChange={(e) => setPasswordForm({
+                      ...passwordForm,
+                      currentPassword: e.target.value
+                    })}
+                    required
+                  />
+
+                  <label>New Password</label>
+                  <input
+                    type="password"
+                    minLength="6"
+                    value={passwordForm.newPassword}
+                    onChange={(e) => setPasswordForm({
+                      ...passwordForm,
+                      newPassword: e.target.value
+                    })}
+                    required
+                  />
+
+                  <label>Confirm New Password</label>
+                  <input
+                    type="password"
+                    minLength="6"
+                    value={passwordForm.confirmPassword}
+                    onChange={(e) => setPasswordForm({
+                      ...passwordForm,
+                      confirmPassword: e.target.value
+                    })}
+                    required
+                  />
+
+                  <button type="submit" disabled={loading}>
+                    {loading ? "Updating..." : "Change Password"}
+                  </button>
+                </form>
+              </section>
+            )}
 
             {impactStats && (
               <section className="dashboard-grid impact-grid">
@@ -310,6 +504,11 @@ const markDonationCompleted = async (id) => {
                 <div className="dash-card"><h3>Organizations Supported</h3><p>{impactStats.organizationsSupported}</p></div>
               </section>
             )}
+
+            <DonorCharts
+              donations={donations}
+              loading={donationsLoading}
+            />
 
             {/* AVAILABLE NEEDS ALWAYS SHOWN BY DEFAULT */}
             {activeSection === "needs" && (
@@ -601,8 +800,101 @@ const markDonationCompleted = async (id) => {
                 <h3>Organization Profile</h3>
                 <p>{user.organizationName || user.name}</p>
                 <span className="profile-role">Organization Account</span>
+                <button type="button" onClick={() => setShowProfile(!showProfile)}>
+                  {showProfile ? "Close Profile" : "Manage Profile"}
+                </button>
               </div>
             </section>
+
+            {showProfile && (
+              <section className="form-panel">
+                <h2>Account Management</h2>
+                <form onSubmit={handleProfileSubmit}>
+                  <label>Name</label>
+                  <input
+                    value={profileForm.name}
+                    onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
+                    required
+                  />
+
+                  <label>Email</label>
+                  <input
+                    type="email"
+                    value={profileForm.email}
+                    onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
+                    required
+                  />
+
+                  <label>Organization Name</label>
+                  <input
+                    value={profileForm.organizationName}
+                    onChange={(e) => setProfileForm({
+                      ...profileForm,
+                      organizationName: e.target.value
+                    })}
+                    required
+                  />
+
+                  <label>Phone Number</label>
+                  <input
+                    value={profileForm.phone}
+                    onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
+                  />
+
+                  <label>Address</label>
+                  <textarea
+                    value={profileForm.address}
+                    onChange={(e) => setProfileForm({ ...profileForm, address: e.target.value })}
+                  />
+
+                  <button type="submit" disabled={loading}>
+                    {loading ? "Saving..." : "Save Profile"}
+                  </button>
+                </form>
+
+                <h2>Change Password</h2>
+                <form onSubmit={handlePasswordSubmit}>
+                  <label>Current Password</label>
+                  <input
+                    type="password"
+                    value={passwordForm.currentPassword}
+                    onChange={(e) => setPasswordForm({
+                      ...passwordForm,
+                      currentPassword: e.target.value
+                    })}
+                    required
+                  />
+
+                  <label>New Password</label>
+                  <input
+                    type="password"
+                    minLength="6"
+                    value={passwordForm.newPassword}
+                    onChange={(e) => setPasswordForm({
+                      ...passwordForm,
+                      newPassword: e.target.value
+                    })}
+                    required
+                  />
+
+                  <label>Confirm New Password</label>
+                  <input
+                    type="password"
+                    minLength="6"
+                    value={passwordForm.confirmPassword}
+                    onChange={(e) => setPasswordForm({
+                      ...passwordForm,
+                      confirmPassword: e.target.value
+                    })}
+                    required
+                  />
+
+                  <button type="submit" disabled={loading}>
+                    {loading ? "Updating..." : "Change Password"}
+                  </button>
+                </form>
+              </section>
+            )}
 
             {impactStats && (
               <section className="dashboard-grid impact-grid">
@@ -613,6 +905,12 @@ const markDonationCompleted = async (id) => {
                 <div className="dash-card"><h3>Unique Donors</h3><p>{impactStats.uniqueDonors}</p></div>
               </section>
             )}
+
+            <OrganizationCharts
+              needs={organizationNeeds}
+              donations={donations}
+              loading={donationsLoading || needsLoading}
+            />
 
             {showNeedForm && (
               <section className="form-panel">

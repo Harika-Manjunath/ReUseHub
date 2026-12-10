@@ -140,3 +140,146 @@ exports.login = async (req, res) => {
     });
   }
 };
+
+
+// GET THE AUTHENTICATED USER'S PROFILE
+exports.getProfile = async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id).select(
+      "_id name email role phone organizationName address isVerified"
+    );
+
+    if (!user) {
+      return res.status(404).json({ message: "Account not found." });
+    }
+
+    res.json({
+      id: user._id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      phone: user.phone || "",
+      organizationName: user.organizationName || "",
+      address: user.address || "",
+      isVerified: user.isVerified
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+
+// UPDATE ONLY THE AUTHENTICATED USER'S ALLOWED PROFILE DETAILS
+exports.updateProfile = async (req, res) => {
+  try {
+    const { name, email, phone, address, organizationName } = req.body;
+
+    if (!name || !email) {
+      return res.status(400).json({
+        message: "Name and email are required."
+      });
+    }
+
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailPattern.test(normalizedEmail)) {
+      return res.status(400).json({
+        message: "Enter a valid email address."
+      });
+    }
+
+    const existingUser = await User.findOne({
+      email: normalizedEmail,
+      _id: { $ne: req.user.id }
+    });
+
+    if (existingUser) {
+      return res.status(409).json({
+        message: "Email is already in use by another account."
+      });
+    }
+
+    const user = await User.findById(req.user.id);
+
+    if (!user) {
+      return res.status(404).json({ message: "Account not found." });
+    }
+
+    user.name = String(name).trim();
+    user.email = normalizedEmail;
+    user.phone = String(phone || "").trim();
+    user.address = String(address || "").trim();
+
+    if (user.role === "organization") {
+      if (!organizationName || !String(organizationName).trim()) {
+        return res.status(400).json({
+          message: "Organization name is required."
+        });
+      }
+      user.organizationName = String(organizationName).trim();
+    }
+
+    await user.save();
+
+    res.json({
+      message: "Profile updated successfully.",
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        phone: user.phone || "",
+        organizationName: user.organizationName || "",
+        address: user.address || "",
+        isVerified: user.isVerified
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+
+// CHANGE THE AUTHENTICATED USER'S PASSWORD
+exports.changePassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({
+        message: "Current and new passwords are required."
+      });
+    }
+
+    if (String(newPassword).length < 6) {
+      return res.status(400).json({
+        message: "New password must contain at least 6 characters."
+      });
+    }
+
+    const user = await User.findById(req.user.id);
+
+    if (!user) {
+      return res.status(404).json({ message: "Account not found." });
+    }
+
+    const passwordMatches = await bcrypt.compare(
+      String(currentPassword),
+      user.password
+    );
+
+    if (!passwordMatches) {
+      return res.status(400).json({
+        message: "Current password is incorrect."
+      });
+    }
+
+    user.password = await bcrypt.hash(String(newPassword), 10);
+    await user.save();
+
+    res.json({ message: "Password changed successfully." });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
