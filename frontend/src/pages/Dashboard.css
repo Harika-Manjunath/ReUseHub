@@ -1,0 +1,548 @@
+
+* {
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  width: 100%;
+  min-height: 100%;
+  margin: 0;
+}
+
+.dashboard {
+  width: 100%;
+  min-height: 100vh;
+  background: #f3f7f3;
+  font-family: Arial, sans-serif;
+  display: flex;
+  flex-direction: column;
+}
+
+.dashboard-content {
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 40px 6%;
+  flex: 1;
+}
+
+.welcome-section {
+  margin-bottom: 30px;
+}
+
+.eyebrow {
+  color: #218653;
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 2px;
+}
+
+.dashboard-content h1 {
+  color: #234b36;
+  font-size: 32px;
+  margin: 10px 0;
+}
+
+.subtitle {
+  color: #666;
+  line-height: 1.6;
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+  margin: 25px 0 40px;
+}
+
+.dash-card {
+  background: white;
+  padding: 25px;
+  border-radius: 13px;
+  box-shadow: 0 3px 12px rgba(0,0,0,0.06);
+  min-width: 0;
+}
+
+.dash-card h3 {
+  color: #218653;
+  margin-top: 0;
+}
+
+.dash-card p {
+  color: #666;
+  line-height: 1.6;
+}
+
+.dash-card button {
+  background: #218653;
+  color: white;
+  border: none;
+  padding: 12px 18px;
+  border-radius: 7px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.dash-card button:hover,
+.open-need-btn:hover {
+  background: #176b40;
+}
+
+.profile-role {
+  color: #218653;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.section-panel {
+  width: 100%;
+  margin: 30px 0 45px;
+}
+
+.section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.section-heading h2 {
+  color: #234b36;
+  margin: 0 0 8px;
+}
+
+.section-heading p {
+  color: #777;
+  margin: 0;
+}
+
+.refresh-btn {
+  background: white;
+  color: #218653;
+  border: 1px solid #218653;
+  padding: 10px 18px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.needs-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+  width: 100%;
+  margin-top: 22px;
+}
+
+.need-card {
+  background: white;
+  padding: 23px;
+  border-radius: 12px;
+  box-shadow: 0 3px 12px rgba(0,0,0,0.06);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.need-card h3 {
+  color: #218653;
+  margin-top: 18px;
+}
+
+.need-card p {
+  color: #555;
+  line-height: 1.5;
+}
+
+.priority {
+  display: inline-block;
+  padding: 6px 11px;
+  border-radius: 20px;
+  font-size: 12px;
+  background: #eee;
+}
+
+.priority.high {
+  background: #ffe3e3;
+  color: #bd3333;
+}
+
+.priority.medium {
+  background: #fff0cf;
+  color: #946500;
+}
+
+.priority.low {
+  background: #e0f3e6;
+  color: #218653;
+}
+
+.remaining-quantity {
+  color: #218653 !important;
+  font-weight: bold;
+  font-size: 16px;
+}
+
+.open-need-btn {
+  margin-top: 12px;
+  padding: 11px 25px;
+  background: #218653;
+  color: white;
+  border: none;
+  border-radius: 7px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.open-need-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.form-panel {
+  width: 100%;
+  max-width: 700px;
+  margin: 30px auto;
+  padding: 30px;
+  background: white;
+  border-radius: 14px;
+  box-shadow: 0 4px 18px rgba(0,0,0,0.08);
+}
+
+.form-panel h2 {
+  color: #234b36;
+  margin-top: 0;
+  margin-bottom: 20px;
+}
+
+.form-panel form {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.form-panel label {
+  color: #333;
+  font-weight: 600;
+}
+
+.form-panel input,
+.form-panel select,
+.form-panel textarea {
+  width: 100%;
+  padding: 13px 15px;
+  border: 1px solid #d5ded7;
+  border-radius: 8px;
+  font-size: 15px;
+  background: white;
+  color: #333;
+  outline: none;
+}
+
+.form-panel input:focus,
+.form-panel select:focus,
+.form-panel textarea:focus {
+  border-color: #218653;
+}
+
+.form-panel textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+
+.form-panel form button {
+  width: 100%;
+  padding: 13px;
+  background: #218653;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.form-panel form .cancel-btn {
+  background: #777;
+}
+
+.selected-need {
+  background: #f0f7f1;
+  padding: 15px;
+  border-radius: 9px;
+  margin-bottom: 20px;
+}
+
+.selected-need p {
+  color: #444;
+  margin: 8px 0;
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 20px;
+  background: #e0f3e6;
+  color: #218653;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.action-buttons {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.accept-btn,
+.reject-btn {
+  flex: 1;
+  padding: 11px;
+  border: none;
+  border-radius: 7px;
+  color: white;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.accept-btn {
+  background: #218653;
+}
+
+.reject-btn {
+  background: #c94b4b;
+}
+
+.verification-message {
+  background: #fff4d6;
+  color: #795b13;
+  padding: 14px;
+  border-radius: 8px;
+  margin: 20px 0;
+}
+
+.empty-message {
+  background: white;
+  padding: 30px;
+  border-radius: 12px;
+  color: #777;
+  text-align: center;
+  margin-top: 20px;
+}
+
+.empty-message h3 {
+  color: #234b36;
+}
+
+.loading-message {
+  color: #218653;
+  padding: 15px 0;
+}
+
+.error-message {
+  color: #bd3333;
+  background: #fff0f0;
+  padding: 12px;
+  border-radius: 8px;
+}
+
+.dashboard-footer {
+  width: 100%;
+  margin-top: auto;
+  padding: 28px 6%;
+  background: #183d2b;
+  color: white;
+  text-align: center;
+}
+
+.dashboard-footer h3 {
+  margin: 0 0 8px;
+  color: #ffffff;
+}
+
+.dashboard-footer p {
+  margin: 0 0 12px;
+  color: #d5e5da;
+}
+
+.dashboard-footer span {
+  color: #b8c9bd;
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  .dashboard-grid,
+  .needs-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .dashboard-grid,
+  .needs-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-content {
+    padding: 25px 5%;
+  }
+
+  .dashboard-content h1 {
+    font-size: 26px;
+  }
+
+  .form-panel {
+    padding: 20px;
+  }
+
+  .section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+/* DONATION TRACKING */
+
+.tracking-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.tracking-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+.tracking-date {
+  font-size: 12px;
+  color: #777;
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 7px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #e8f0ff;
+  color: #315a9b;
+}
+
+.status-accepted {
+  background: #e2f5e8;
+  color: #21844b;
+}
+
+.status-rejected {
+  background: #fde8e8;
+  color: #c0392b;
+}
+
+.status-completed {
+  background: #d9f3e2;
+  color: #176638;
+}
+
+.tracking-progress {
+  margin-top: 20px;
+  padding: 15px;
+  background: #f5f9f5;
+  border-radius: 10px;
+}
+
+.tracking-progress h4 {
+  margin: 0 0 18px;
+  color: #294b34;
+}
+
+.tracking-steps {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tracking-step {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  color: #999;
+  font-size: 12px;
+}
+
+.step-circle {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #e0e0e0;
+  color: #666;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+}
+
+.step-done {
+  color: #21844b;
+  font-weight: 700;
+}
+
+.step-done .step-circle {
+  background: #21844b;
+  color: white;
+}
+
+.rejected-message {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #c0392b;
+  font-weight: 600;
+}
+
+.rejected-message span {
+  font-size: 22px;
+}
+
+.rejected-message p {
+  margin: 0;
+}
+
+.complete-donation-btn {
+  margin-top: 15px;
+  padding: 11px;
+  border: none;
+  border-radius: 8px;
+  background: #21844b;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.complete-donation-btn:hover {
+  background: #176638;
+}
+
+.complete-donation-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.completed-message {
+  margin-top: 15px;
+  color: #21844b;
+  font-weight: 700;
+}
+
+@media (max-width: 450px) {
+  .tracking-steps {
+    gap: 3px;
+  }
+
+  .tracking-step {
+    font-size: 10px;
+  }
+}
