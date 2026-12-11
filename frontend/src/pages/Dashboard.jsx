@@ -1,6 +1,6 @@
 
 import { useState, useEffect, useCallback } from "react";
-import Navbar from "../components/Navbar";
+import Navbar from "../components/navbar";
 import { DonorCharts, OrganizationCharts } from "../components/DashboardCharts";
 import API from "../services/api";
 import "./Dashboard.css";
