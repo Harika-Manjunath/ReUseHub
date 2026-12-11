@@ -36,10 +36,21 @@ const startServer = async () => {
     app.listen(PORT, "0.0.0.0", () => {
       console.log(`Server running on port ${PORT}`);
     });
-  } catch (error) {
-    console.error("Backend startup failed:", error);
-    process.exit(1);
+   } catch (error) {
+  console.error("Backend startup failed:", error.message);
+
+  if (error.reason?.servers) {
+    for (const [address, server] of error.reason.servers) {
+      console.error("MongoDB server:", address);
+      console.error(
+        "Connection detail:",
+        server.error?.message || "No additional details"
+      );
+    }
   }
+
+  process.exit(1);
+}
 };
 
 startServer();
