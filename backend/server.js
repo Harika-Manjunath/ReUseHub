@@ -4,6 +4,8 @@ const mongoose = require("mongoose");
 require("dotenv").config();
 
 console.log("Starting ReUseHub backend...");
+console.log("Node.js version:", process.version);
+console.log("Mongoose version:", mongoose.version);
 
 const app = express();
 
