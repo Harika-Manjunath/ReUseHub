@@ -1,36 +1,45 @@
-
 const express = require("express");
 const cors = require("cors");
 const mongoose = require("mongoose");
 require("dotenv").config();
+
+console.log("Starting ReUseHub backend...");
 
 const app = express();
 
 app.use(cors());
 app.use(express.json());
 
+// Test route
 app.get("/", (req, res) => {
   res.send("ReUseHub Backend is Running!");
 });
 
-// Authentication routes
+// API routes
 app.use("/api/auth", require("./routes/authRoutes"));
 app.use("/api/needs", require("./routes/needRoutes"));
 app.use("/api/donations", require("./routes/donationRoutes"));
 
-mongoose.connect(process.env.MONGO_URI)
-  .then(() => {
-    console.log("MongoDB Connected Successfully!");
+// Start server
+const startServer = async () => {
+  try {
+    if (!process.env.MONGO_URI) {
+      throw new Error("MONGO_URI is missing");
+    }
+
+    await mongoose.connect(process.env.MONGO_URI);
+
+    console.log("MongoDB Atlas Connected Successfully!");
 
     const PORT = process.env.PORT || 5000;
 
-    app.listen(PORT, () => {
+    app.listen(PORT, "0.0.0.0", () => {
       console.log(`Server running on port ${PORT}`);
     });
-  })
-  .catch((error) => {
-    console.log("MongoDB Connection Failed:", error.message);
-  });
-const donationRoutes = require("./routes/donationRoutes");
+  } catch (error) {
+    console.error("Backend startup failed:", error);
+    process.exit(1);
+  }
+};
 
-app.use("/api/donations", donationRoutes);
+startServer();
