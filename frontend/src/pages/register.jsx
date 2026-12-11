@@ -1,7 +1,7 @@
 
 import { useState } from "react";
 import API from "../services/api";
-import "./Register.css";
+import "./register.css";
 import { Link } from "react-router-dom";
 
 function Register() {
